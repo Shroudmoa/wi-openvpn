@@ -11,7 +11,7 @@ Minimal terminal dashboard for learning **OpenVPN** by doing / seeing — practi
 
 - Replicate the panel-by-panel teaching structure of the original `wi-ipsec` TUI, but for OpenVPN instead of IPsec / IKEv2.
 - Keep the same interaction model and visual language while swapping in OpenVPN-specific information.
-- Start with a **single first widget** — the **OpenVPN flow / examples panel** — and grow the labs around it in later milestones.
+- Grow the widget set one milestone at a time, starting from the OpenVPN flow / examples panel.
 
 ## Run
 
@@ -22,10 +22,7 @@ cargo run
 
 ## Panels
 
-- **Flow** *(current)* — OpenVPN handshake / transport walkthroughs with real config + packet field examples.
-
-Planned follow-up widgets:
-
+- **Flow** — OpenVPN handshake / transport walkthroughs with real config + packet field examples.
 - **Packet Lab** — embedded OpenVPN samples decoded locally (message layout + packet map).
 - **Session / State** — interactive connection lifecycle (what keys/indexes exist, what is encrypted, why).
 - **Config Match** — OpenVPN vs the platform's config tooling side-by-side + must-match checklist.
@@ -42,5 +39,5 @@ Planned follow-up widgets:
 
 ## Status
 
-- **V0 (current):** first OpenVPN widget only — the flow panel — with the README written down as the goal.
-- Next: add the Packet Lab, then Session / State, Config Match, and Failure Lab, one milestone at a time.
+- **V1:** all five OpenVPN widgets are present, mirroring the OpenVPN panel structure.
+- Next milestone: live capture / interface monitoring integrations, if desired.

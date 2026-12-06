@@ -1,8 +1,11 @@
 //! Built-in widgets and the registry that turns a config name into a panel.
-//!  
-//! wi-openvpn keeps avam's panel-management skeleton, but only the first
-//! OpenVPN-focused widget for now.
+//!
+//! wi-openvpn keeps avam's panel-management skeleton, but only OpenVPN-focused widgets.
 
+pub mod config_match;
+pub mod failure_lab;
+pub mod packet_lab;
+pub mod tunnel_state;
 pub mod openvpn_panel;
 
 use anyhow::Result;
@@ -11,7 +14,7 @@ use crate::config::Config;
 use crate::panel::Panel;
 
 /// Every widget id accepted in the `[layout]` table.
-pub const WIDGET_NAMES: &[&str] = &["openvpn"];
+pub const WIDGET_NAMES: &[&str] = &["openvpn", "packet_lab", "tunnel_state", "config_match", "failure_lab"];
 
 pub struct KeyScope {
     pub widget: &'static str,
@@ -37,6 +40,10 @@ pub fn build_with(
 ) -> Result<Option<Box<dyn Panel>>> {
     let mut panel: Box<dyn Panel> = match name {
         "openvpn" => Box::new(openvpn_panel::OpenvpnPanel::new(config.openvpn.clone())),
+        "packet_lab" => Box::new(packet_lab::PacketLabPanel::new(config.packet_lab.clone())),
+        "tunnel_state" => Box::new(tunnel_state::TunnelStatePanel::new(config.tunnel_state.clone())),
+        "config_match" => Box::new(config_match::ConfigMatchPanel::new(config.config_match.clone())),
+        "failure_lab" => Box::new(failure_lab::FailureLabPanel::new(config.failure_lab.clone())),
         _ => {
             let Some(plugin) = config.plugin(name) else {
                 return Ok(None);

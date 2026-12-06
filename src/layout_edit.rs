@@ -1134,14 +1134,14 @@ rows = [
                 shipped.replace("# ", "# it\"s \"quoted\" "),
             ),
             // Numbers at and beyond the edges of the type they parse into.
-            ("width-0", shipped.replace("width = 100", "width = 0")),
+            ("width-0", shipped.replace("width = 55", "width = 0")),
             (
                 "width-65535",
-                shipped.replace("width = 100", "width = 65535"),
+                shipped.replace("width = 55", "width = 65535"),
             ),
             (
                 "width-leading-zeros",
-                shipped.replace("width = 100", "width = 000055"),
+                shipped.replace("width = 55", "width = 000055"),
             ),
             // Shape.
             (
@@ -1400,7 +1400,7 @@ rows = [
     /// `CLAUDE.md` has to move with it.
     #[test]
     fn the_comment_count_the_docs_quote_is_the_one_in_the_file() {
-        const CITED: usize = 50;
+        const CITED: usize = 55;
         let actual = crate::config::DEFAULT_CONFIG
             .lines()
             .filter(|line| line.trim_start().starts_with('#'))

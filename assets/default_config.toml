@@ -1,6 +1,6 @@
 # wi-openvpn configuration
-# Minimal OpenVPN-focused TUI skeleton. The first widget is the OpenVPN
-# connection/examples panel; later milestones add the labs around it.
+# Minimal avam-style panel skeleton focused on learning OpenVPN by examples.
+# No live packet capture / no interface monitoring.
 
 [general]
 tick_rate_ms = 250
@@ -12,7 +12,15 @@ check_for_updates = false
 [layout]
 rows = [
   { height = 42, panels = [
-    { widget = "openvpn", width = 100 },
+    { widget = "openvpn", width = 55 },
+    { widget = "packet_lab", width = 45 },
+  ]},
+  { height = 30, panels = [
+    { widget = "tunnel_state", width = 45 },
+    { widget = "config_match", width = 55 },
+  ]},
+  { height = 28, panels = [
+    { widget = "failure_lab", width = 100 },
   ]},
 ]
 
@@ -76,3 +84,9 @@ auto_advance_secs = 0
 # page_down = "pagedown"
 # first = "home"
 # last = "end"
+
+# Optional sections (defaults are fine):
+# [packet_lab]
+# [tunnel_state]
+# [config_match]
+# [failure_lab]

@@ -560,7 +560,7 @@ mod tests {
         let screen = draw(&short, 12);
         let last = names[names.len() - 1];
         assert!(
-            screen.contains(&format!("▸ □ {last}")),
+            screen.contains(&format!("  □ {last}")),
             "the window followed the cursor up:\n{screen}"
         );
 
@@ -629,6 +629,11 @@ mod tests {
             Action::Toggle(crate::widgets::WIDGET_NAMES[0].to_string())
         );
 
+        press(&mut picker, KeyCode::Down);
+        assert_eq!(
+            press(&mut picker, KeyCode::Char(' ')),
+            Action::Toggle(crate::widgets::WIDGET_NAMES[1].to_string())
+        );
     }
 
     #[test]

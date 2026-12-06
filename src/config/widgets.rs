@@ -18,3 +18,30 @@ impl Default for OpenvpnConfig {
     }
 }
 
+/// Packet lab (hex decode) panel settings.
+#[derive(Debug, Clone, Deserialize, Default)]
+#[serde(default, deny_unknown_fields)]
+pub struct PacketLabConfig {
+    pub keys: crate::keymap::KeysConfig,
+}
+
+/// Tunnel state simulation panel settings.
+#[derive(Debug, Clone, Deserialize, Default)]
+#[serde(default, deny_unknown_fields)]
+pub struct TunnelStateConfig {
+    pub keys: crate::keymap::KeysConfig,
+}
+
+/// Config match/checklist panel settings.
+#[derive(Debug, Clone, Deserialize, Default)]
+#[serde(default, deny_unknown_fields)]
+pub struct ConfigMatchConfig {
+    pub keys: crate::keymap::KeysConfig,
+}
+
+/// Failure lab panel settings.
+#[derive(Debug, Clone, Deserialize, Default)]
+#[serde(default, deny_unknown_fields)]
+pub struct FailureLabConfig {
+    pub keys: crate::keymap::KeysConfig,
+}

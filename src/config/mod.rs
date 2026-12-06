@@ -18,7 +18,7 @@ mod widgets;
 
 pub use layout::{Layout, LayoutPanel, LayoutRow};
 pub use plugins::PluginConfig;
-pub use widgets::OpenvpnConfig;
+pub use widgets::{ConfigMatchConfig, FailureLabConfig, PacketLabConfig, TunnelStateConfig, OpenvpnConfig};
 
 /// Top-level configuration.
 #[derive(Debug, Clone, Deserialize, Default)]
@@ -32,6 +32,10 @@ pub struct Config {
     pub theme: Theme,
     pub layout: Layout,
     pub openvpn: OpenvpnConfig,
+    pub packet_lab: PacketLabConfig,
+    pub tunnel_state: TunnelStateConfig,
+    pub config_match: ConfigMatchConfig,
+    pub failure_lab: FailureLabConfig,
     /// The shell's keys, where the reader has moved them.
     pub keys: crate::keymap::KeysConfig,
     /// Arrange mode, whose only settings are its keys.
