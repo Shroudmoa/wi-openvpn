@@ -1,0 +1,78 @@
+# wi-openvpn configuration
+# Minimal OpenVPN-focused TUI skeleton. The first widget is the OpenVPN
+# connection/examples panel; later milestones add the labs around it.
+
+[general]
+tick_rate_ms = 250
+show_borders = true
+show_status_bar = true
+mouse = false
+check_for_updates = false
+
+[layout]
+rows = [
+  { height = 42, panels = [
+    { widget = "openvpn", width = 100 },
+  ]},
+]
+
+[openvpn]
+# 0 = manual stepping only
+auto_advance_secs = 0
+
+# ---------------------------------------------------------------------------
+# Keys
+# ---------------------------------------------------------------------------
+# Every action is listed at its default key. Uncomment a line to move it;
+# write `[]` to unbind one entirely. Ctrl+C, Esc and 1-9 are never in a
+# key table: Ctrl+C always quits, Esc always backs out, and 1-9 pick panels.
+
+[keys]
+# focus_next = "tab"
+# help = "?"
+# quit = "q"
+# panels = "w"
+# arrange = "m"
+# theme = "t"
+# resize_wider = "ctrl+right"
+# resize_narrower = "ctrl+left"
+# resize_taller = "ctrl+down"
+# resize_shorter = "ctrl+up"
+# focus_previous = "shift+tab"
+
+[arrange.keys]
+# move_left = ["left", "h"]
+# move_right = ["right", "l"]
+# move_up = ["up", "k"]
+# move_down = ["down", "j"]
+# row_up = ["shift+up", "K"]
+# row_down = ["shift+down", "J"]
+# keep = ["enter", "m", "q"]
+# focus_next = "tab"
+# focus_previous = "shift+tab"
+
+[panel_picker.keys]
+# up = ["up", "k"]
+# down = ["down", "j"]
+# first = ["home", "g"]
+# last = ["end", "G"]
+# toggle = "space"
+# close = ["enter", "q", "w"]
+
+[theme_picker.keys]
+# up = ["up", "k"]
+# down = ["down", "j"]
+# first = "home"
+# last = "end"
+# page_up = "pageup"
+# page_down = "pagedown"
+# keep = ["enter", "space"]
+# put_back = ["q", "t"]
+
+[help_overlay.keys]
+# up = ["up", "k"]
+# down = ["down", "j"]
+# page_up = "pageup"
+# page_down = "pagedown"
+# first = "home"
+# last = "end"

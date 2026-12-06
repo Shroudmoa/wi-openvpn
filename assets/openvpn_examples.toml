@@ -1,0 +1,356 @@
+# Example OpenVPN process data for wi-openvpn.
+# Educational, practical examples (not live capture).
+
+[[scenarios]]
+name = "OpenVPN site-to-site - how it happens"
+summary = "Two peers bring up an interface, complete the Noise handshake, and protect traffic with transport keys."
+
+[[scenarios.steps]]
+title = "1. Interface and peer config"
+from = "Admin"
+to = "OpenVPN interface"
+protocol = "wg-quick / kernel"
+details = [
+  "Each side has a private key; the peer is configured by its public key.",
+  "AllowedIPs is both a routing table and a crypto-routing filter for that peer.",
+  "Praxis: the two configs must point at each other's public key and endpoint.",
+  "| # /etc/openvpn/wg0.conf (gateway A)",
+  "| [Interface]",
+  "| Address = 10.0.0.1/24",
+  "| ListenPort = 51820",
+  "| PrivateKey = <A-private-key>",
+  "| [Peer]",
+  "| PublicKey = <B-public-key>",
+  "| AllowedIPs = 10.0.0.2/32, 10.2.0.0/24",
+  "| Endpoint = 203.0.113.1:51820",
+]
+result = "Interface wg0 is up; no session keys exist until traffic triggers a handshake."
+
+[[scenarios.steps]]
+title = "2. Handshake initiation"
+from = "Peer A"
+to = "Peer B (UDP 51820)"
+protocol = "OpenVPN type 1"
+details = [
+  "A generates an ephemeral Curve25519 keypair for this handshake.",
+  "The static public key and an encrypted timestamp are sent inside the initiation.",
+  "| Handshake Initiation (148 bytes)",
+  "|   type/reserved: 01 00 00 00",
+  "|   sender index:   0x12345678  (chosen by A)",
+  "|   ephemeral:      <32-byte public key>",
+  "|   encrypted static:   48 bytes (32 + Poly1305 tag)",
+  "|   encrypted timestamp: 28 bytes (12 + Poly1305 tag)",
+  "|   mac1: 16 bytes   mac2: 16 bytes (zero unless a cookie is required)",
+]
+result = "B can identify A, replay-check the timestamp, and derive the first shared secret."
+
+[[scenarios.steps]]
+title = "3. Handshake response"
+from = "Peer B"
+to = "Peer A"
+protocol = "OpenVPN type 2"
+details = [
+  "B mixes its own ephemeral key into the Noise transcript.",
+  "The response carries B's sender index and echoes A's receiver index.",
+  "| Handshake Response (92 bytes)",
+  "|   sender index:   0x87654321",
+  "|   receiver index: 0x12345678",
+  "|   ephemeral:      <32-byte public key>",
+  "|   encrypted nothing: 16 bytes",
+  "|   mac1 / mac2: 16 bytes each",
+  "After this exchange both sides derive transport keys and a fresh session.",
+]
+result = "Handshake complete. Both peers hold matching transport keys and session indexes."
+
+[[scenarios.steps]]
+title = "4. Transport data"
+from = "Peer A"
+to = "Peer B"
+protocol = "OpenVPN type 4"
+details = [
+  "Every data packet is encrypted with ChaCha20-Poly1305.",
+  "The receiver index selects the session; the counter provides replay protection.",
+  "| Transport Data",
+  "|   type/reserved: 04 00 00 00",
+  "|   receiver index: 0x87654321",
+  "|   counter:        64-bit little-endian",
+  "|   encrypted packet: inner IPv4/IPv6 + payload",
+  "|   auth tag:       16-byte Poly1305 tag",
+  "The inner packet is not visible on the wire; only the outer UDP/IP header is.",
+]
+result = "Payload is authenticated and decrypted. A bad tag or old counter is dropped."
+
+[[scenarios.steps]]
+title = "5. Keepalive and rekey"
+from = "Either peer"
+to = "Either peer"
+protocol = "type 4 / type 1"
+details = [
+  "An empty transport-data packet is a keepalive; no payload follows the header.",
+  "A new handshake is initiated after about 120 seconds, before keys expire.",
+  "Old sessions are kept briefly so packets already in flight still decrypt.",
+  "| # check the current session",
+  "| wg show wg0 latest-handshakes",
+  "| wg show wg0 transfer",
+]
+result = "NAT mappings stay open and fresh keys replace old ones without dropping traffic."
+
+[[scenarios]]
+name = "Real config: wg-quick site-to-site"
+summary = "The common Linux wg-quick layout, with routes and forwarding set up for you."
+
+[[scenarios.steps]]
+title = "Gateway A: wg0.conf"
+from = "Admin"
+to = "wg-quick"
+protocol = "config"
+details = [
+  "File: /etc/openvpn/wg0.conf",
+  "| [Interface]",
+  "| Address = 10.0.0.1/24",
+  "| ListenPort = 51820",
+  "| PrivateKey = <A-private-key>",
+  "| PostUp = sysctl -w net.ipv4.ip_forward=1",
+  "| PostUp = iptables -A FORWARD -i wg0 -j ACCEPT",
+  "| PostUp = iptables -t nat -A POSTROUTING -o eth0 -j MASQUERADE",
+  "| PostDown = iptables -D FORWARD -i wg0 -j ACCEPT",
+  "|",
+  "| [Peer]",
+  "| PublicKey = <B-public-key>",
+  "| AllowedIPs = 10.0.0.2/32, 10.2.0.0/24",
+  "| Endpoint = 203.0.113.1:51820",
+  "| PersistentKeepalive = 25",
+]
+result = "wg-quick creates wg0, adds routes for AllowedIPs, and brings the link up."
+
+[[scenarios.steps]]
+title = "Gateway B: the mirror image"
+from = "Admin"
+to = "wg-quick"
+protocol = "config"
+details = [
+  "File: /etc/openvpn/wg0.conf",
+  "| [Interface]",
+  "| Address = 10.0.0.2/24",
+  "| ListenPort = 51820",
+  "| PrivateKey = <B-private-key>",
+  "|",
+  "| [Peer]",
+  "| PublicKey = <A-public-key>",
+  "| AllowedIPs = 10.0.0.1/32, 10.1.0.0/24",
+  "| Endpoint = 198.51.100.1:51820",
+  "Note: B may omit Endpoint and learn A's address from the first authenticated packet.",
+]
+result = "Both sides now have mirror-image peer routes."
+
+[[scenarios.steps]]
+title = "Bring it up and inspect it"
+from = "Operator"
+to = "OpenVPN"
+protocol = "CLI"
+details = [
+  "| sudo wg-quick up wg0",
+  "| sudo wg show",
+  "| interface: wg0",
+  "|   public key: <A-public-key>",
+  "|   listening port: 51820",
+  "| peer: <B-public-key>",
+  "|   endpoint: 203.0.113.1:51820",
+  "|   allowed ips: 10.0.0.2/32, 10.2.0.0/24",
+  "|   latest handshake: 4 seconds ago",
+  "|   transfer: 1.24 KiB received, 932 B sent",
+  "| ip route get 10.2.0.10",
+]
+result = "A recent handshake and rising byte counters mean the tunnel is passing traffic."
+
+[[scenarios]]
+name = "Real config: road-warrior server"
+summary = "A hub with one interface and one peer block per client; clients use a full or split tunnel."
+
+[[scenarios.steps]]
+title = "Server: one peer per device"
+from = "Admin"
+to = "OpenVPN server"
+protocol = "config"
+details = [
+  "File: /etc/openvpn/wg0.conf",
+  "| [Interface]",
+  "| Address = 10.10.0.1/24",
+  "| ListenPort = 51820",
+  "| PrivateKey = <server-private-key>",
+  "| PostUp = sysctl -w net.ipv4.ip_forward=1",
+  "| PostUp = iptables -t nat -A POSTROUTING -s 10.10.0.0/24 -o eth0 -j MASQUERADE",
+  "|",
+  "| [Peer]  # laptop",
+  "| PublicKey = <laptop-public-key>",
+  "| AllowedIPs = 10.10.0.2/32",
+  "|",
+  "| [Peer]  # phone",
+  "| PublicKey = <phone-public-key>",
+  "| AllowedIPs = 10.10.0.3/32",
+]
+result = "Each client gets a stable tunnel address and is isolated by its /32 AllowedIPs."
+
+[[scenarios.steps]]
+title = "Client: full tunnel or split tunnel"
+from = "Admin"
+to = "Client"
+protocol = "config"
+details = [
+  "Full tunnel: send everything through the server.",
+  "| AllowedIPs = 0.0.0.0/0, ::/0",
+  "| DNS = 10.10.0.1",
+  "Split tunnel: only the office prefix uses the VPN.",
+  "| AllowedIPs = 10.10.0.0/24",
+  "| DNS = 10.10.0.1",
+  "The client's AllowedIPs for the peer must include the addresses it wants to reach.",
+]
+result = "Full tunnel changes the default route; split tunnel leaves normal internet alone."
+
+[[scenarios.steps]]
+title = "Server-side routing and firewall"
+from = "Operator"
+to = "Linux"
+protocol = "sysctl / nftables"
+details = [
+  "Forwarding must be on: net.ipv4.ip_forward = 1.",
+  "The server's LAN must route 10.10.0.0/24 back to the OpenVPN host.",
+  "If the server is behind NAT, allow UDP 51820 in and masquerade out.",
+  "| nft add rule inet filter forward iifname \"wg0\" accept",
+  "| nft add rule inet nat postrouting ip saddr 10.10.0.0/24 oifname \"eth0\" masquerade",
+]
+result = "Handshakes and pings work only when routing, forwarding and NAT all agree."
+
+[[scenarios]]
+name = "Handshake and packet fields (concrete)"
+summary = "What the four OpenVPN message types carry, and which bytes you can read without keys."
+
+[[scenarios.steps]]
+title = "Message types"
+from = "Packet"
+to = "Parser"
+protocol = "OpenVPN UDP"
+details = [
+  "| 1  Handshake Initiation  (148 bytes)",
+  "| 2  Handshake Response   (92 bytes)",
+  "| 3  Cookie Reply         (64 bytes)",
+  "| 4  Transport Data       (32 bytes or more)",
+  "Every message starts with one type byte and three reserved zero bytes.",
+  "Only the outer UDP/IP header and these fixed fields are cleartext.",
+]
+result = "The type byte tells you which layout to parse before touching any keys."
+
+[[scenarios.steps]]
+title = "Handshake Initiation layout"
+from = "Initiator"
+to = "Responder"
+protocol = "type 1"
+details = [
+  "| offset  size  field",
+  "| 0       4     type=1 + reserved",
+  "| 4       4     sender_index",
+  "| 8       32    unencrypted_ephemeral",
+  "| 40      48    encrypted_static",
+  "| 88      28    encrypted_timestamp",
+  "| 116     16    mac1",
+  "| 132     16    mac2 (zero unless cookie reply already happened)",
+  "mac1 proves the sender knows the responder's public key; it is not encryption.",
+]
+result = "You can show indexes and MACs, but static identity and timestamp stay encrypted."
+
+[[scenarios.steps]]
+title = "Transport Data layout"
+from = "Sender"
+to = "Receiver"
+protocol = "type 4"
+details = [
+  "| offset  size      field",
+  "| 0       4         type=4 + reserved",
+  "| 4       4         receiver_index",
+  "| 8       8         counter (little-endian)",
+  "| 16      variable  encrypted encapsulated packet",
+  "| end-16  16        Poly1305 authentication tag",
+  "A keepalive is the same layout with an empty encrypted packet.",
+  "The inner IP packet starts after decryption and is never visible in the capture.",
+]
+result = "The receiver picks the session by index, checks the counter, then authenticates and decrypts."
+
+[[scenarios]]
+name = "Crypto and key schedule"
+summary = "OpenVPN is a small, fixed Noise IK suite; there is no algorithm negotiation."
+
+[[scenarios.steps]]
+title = "The Noise IK handshake"
+from = "Initiator/Responder"
+to = "Both"
+protocol = "Noise_IKpsk2"
+details = [
+  "Curve25519 provides the DH shared secrets (static and ephemeral).",
+  "BLAKE2s hashes the transcript and keys the MACs.",
+  "HKDF derives the chaining key and transport keys from the transcript.",
+  "The initiator already knows the responder's static public key; the responder learns the initiator's encrypted static key.",
+  "An optional preshared key (PresharedKey) is mixed in for an extra symmetric secret.",
+]
+result = "One suite, no downgrade negotiation: ChaCha20-Poly1305 + Curve25519 + BLAKE2s + HKDF."
+
+[[scenarios.steps]]
+title = "Keys after the handshake"
+from = "Both peers"
+to = "Transport"
+protocol = "session keys"
+details = [
+  "Each direction gets its own ChaCha20-Poly1305 key.",
+  "The sender index and receiver index name the two halves of the session.",
+  "A 64-bit counter per direction gives replay protection and nonce uniqueness.",
+  "| # the kernel exposes counters, never private keys",
+  "| wg show wg0 transfer",
+  "| wg show wg0 latest-handshakes",
+]
+result = "Keys are rotated by a new handshake; counters reset with the new session."
+
+[[scenarios]]
+name = "Routing, NAT and operations"
+summary = "OpenVPN is quiet until it has a route, a reachable endpoint and a keepalive where NAT needs one."
+
+[[scenarios.steps]]
+title = "AllowedIPs is crypto-routing"
+from = "Config"
+to = "Kernel"
+protocol = "routing"
+details = [
+  "For an incoming packet, the source address must match one of that peer's AllowedIPs.",
+  "For an outgoing packet, the destination selects the peer whose AllowedIPs contain it.",
+  "This is not a firewall. Use nftables/iptables for policy.",
+  "| # route lookup uses the same table wg-quick installed",
+  "| ip route get 10.2.0.10",
+]
+result = "A handshake can be healthy while traffic still fails because AllowedIPs or routes disagree."
+
+[[scenarios.steps]]
+title = "NAT and PersistentKeepalive"
+from = "Peer behind NAT"
+to = "Public peer"
+protocol = "UDP 51820"
+details = [
+  "UDP mappings expire; a peer behind NAT needs to send periodically.",
+  "PersistentKeepalive = 25 sends an empty transport packet every 25 seconds.",
+  "Set it on the side behind NAT, not necessarily on both sides.",
+  "Public peers can learn a client's endpoint from any authenticated packet.",
+  "| PersistentKeepalive = 25",
+]
+result = "The NAT mapping stays open and the public peer can reach the client."
+
+[[scenarios.steps]]
+title = "MTU and roaming"
+from = "Operator"
+to = "OpenVPN"
+protocol = "operations"
+details = [
+  "The usual wg-quick MTU is 1420 for IPv4 over a 1500-byte path.",
+  "Too high an MTU shows up as large transfers hanging while pings still work.",
+  "When a phone changes network, the next authenticated packet updates its endpoint.",
+  "| MTU = 1420",
+  "| wg show wg0 endpoints",
+  "| ping -M do -s 1400 10.0.0.2",
+]
+result = "Roaming is automatic; MTU and keepalive settings decide whether it feels seamless."
